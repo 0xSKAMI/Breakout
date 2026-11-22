@@ -1,12 +1,13 @@
-#include "SDL3/SDL.h"
-#include "pthread.h"
-#include "stdio.h"
+#include <SDL3/SDL.h>
+#include <pthread.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <unistd.h>
 
 #define HEIGHT 600
-#define WIDTH 600
+#define WIDTH 500
 #define TITLE "Breakout"
-#define BALL_SIZE 20.0
+#define BALL_SIZE 15.0
 #define PADLE_SIZE 20.0
 #define PADLE_LENGTH 100.0
 #define PADLE_THICCNESS
@@ -18,22 +19,60 @@ float ball_x = WIDTH/2 - BALL_SIZE/2;
 float ball_y = HEIGHT/2 - BALL_SIZE/2;
 float k_x = 1; 
 float k_y = 1;
+bool exist[] = {};
 
-void *testing(void* arg) {
+//TODO: implement creating bunch of blocks
+SDL_FRect* createBlocks() {
+  SDL_FRect* blocks = (SDL_FRect*)malloc(25 * sizeof(SDL_FRect));
+  int blockNumber = -1;
+  
+  struct SDL_FRect block;
+    for (int i = 0; i < 5; i++) {
+      for (int o = 0; o < 5; o++) {
+	if(exist[blockNumber + 1] == false){
+	  block.x = 50 + i * 100 - (WIDTH/5 - 30)/2;
+	  block.y = 2 * (PADLE_SIZE - 4) * (o + 0.5);
+	  block.w = WIDTH/5 - 30;
+	  block.h = PADLE_SIZE - 4;
+
+	  blockNumber++;
+	  blocks[blockNumber] = block;
+	}else{
+	  blockNumber++;
+	  blocks[blockNumber] = block;
+	}
+      }
+    };
+
+    return blocks;
+}
+
+void *getKey(void* arg) {
   const bool* something = SDL_GetKeyboardState(NULL);
+  Uint64 NOW = SDL_GetPerformanceCounter();
+  Uint64 LAST = 0;
+  double deltaTime = 0;
+  
   while(1) {
+    LAST = NOW;
+    NOW = SDL_GetPerformanceCounter();
+    deltaTime = (double)((NOW - LAST)*1000 / (double)SDL_GetPerformanceFrequency() );
+    
     usleep(1000);
     SDL_PumpEvents();
     if(something[SDL_SCANCODE_RIGHT] && padle_x + PADLE_LENGTH <= WIDTH - 1) {
-      padle_x++;
+      padle_x = padle_x + 0.7 * deltaTime;
     };
     if(something[SDL_SCANCODE_LEFT] && padle_x >= 1) {
-      padle_x--;
+      padle_x = padle_x - 0.7 * deltaTime;
     };
   };
 };
 
 int main() {
+  Uint64 NOW = SDL_GetPerformanceCounter();
+  Uint64 LAST = 0;
+  double deltaTime = 0;
   pthread_t keyThread;
   
   if(!SDL_Init(SDL_INIT_VIDEO)){
@@ -65,11 +104,15 @@ int main() {
 
   SDL_Event event;
   
-  pthread_create(&keyThread, NULL, testing, &event);
+  pthread_create(&keyThread, NULL, getKey, &event);
   //  pthread_join(keyThread, NULL);
 
   bool quit = false;
   while (!quit){
+    LAST = NOW;
+    NOW = SDL_GetPerformanceCounter();
+    deltaTime = (double)((NOW - LAST)*1000 / (double)SDL_GetPerformanceFrequency() );
+   
     if(!SDL_SetRenderDrawColor(renderer, 50, 50, 50, 0)){
       fprintf(stderr, "ERROR: Could not set draw color  %s\n", SDL_GetError());
       return 1;
@@ -85,18 +128,36 @@ int main() {
       return 0;
     };
 
-    ball_x = ball_x + (1 * k_x);
-    ball_y = ball_y - (1 * k_y);
+    ball_x = ball_x + (0.7 * k_x * deltaTime);
+    ball_y = ball_y - (0.7 * k_y * deltaTime);
     
-    if(ball_x + BALL_SIZE >= WIDTH || ball_x <= 0){
+    if((ball_x + BALL_SIZE >= WIDTH && k_x > 0) || ball_x <= 0 && k_x < 0){
       k_x  = k_x * -1;
     };
 
-    if(ball_y <= 0) {
+    if(ball_y <= 0 && k_y > 0) {
       k_y  = k_y * -1;
     };
 
+    //TODO: Fix algorithm which calculates if ball is touching block or padle
+    if(ball_y + BALL_SIZE >= padle_y && ball_y <= padle_y + PADLE_SIZE && ball_x + BALL_SIZE >= padle_x && ball_x <= padle_x + PADLE_LENGTH && k_y < 0) {
+      k_y  = k_y * -1;
+    }
 
+    SDL_FRect* blocks = createBlocks();
+
+    for(int i = 0; i < 25; i++) {
+      if(ball_y + BALL_SIZE >= blocks[i].y
+	 && ball_y <= blocks[i].y + blocks[i].h
+	 && ball_x + BALL_SIZE >= blocks[i].x
+	 && ball_x <= blocks[i].x + blocks[i].w
+//	 &&ball_y <= blocks[i].y + blocks[i].h
+	 ){
+	printf("hello from loop");
+	k_y  = -k_y;
+	exist[i] = true;
+      };
+    };
 
     struct SDL_FRect padle = {
       .x = padle_x,
@@ -113,15 +174,22 @@ int main() {
     };
       
     if(!SDL_RenderFillRect(renderer, &padle)){
-      fprintf(stderr, "ERROR: Could not clear window %s\n", SDL_GetError());
+      fprintf(stderr, "ERROR: Could not render a padle %s\n", SDL_GetError());
       return 1;
     };
 
     if(!SDL_RenderFillRect(renderer, &ball)){
-      fprintf(stderr, "ERROR: Could not clear window %s\n", SDL_GetError());
+      fprintf(stderr, "ERROR: Could not render a ball %s\n", SDL_GetError());
       return 1;
     };
+    
+    if(!SDL_RenderFillRects(renderer, &blocks[0], 26)){
+      fprintf(stderr, "ERROR: Could not render boxes %s\n", SDL_GetError());
+      return 1;
+    }
 
+    free(blocks);
+    
     if(!SDL_RenderPresent(renderer)){
       fprintf(stderr, "ERROR: Could not present rendered object onto the screen %s\n", SDL_GetError());
       return 1;
