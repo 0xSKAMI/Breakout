@@ -25,6 +25,7 @@ bool exist[] = {};
 SDL_FRect* createBlocks() {
   SDL_FRect* blocks = (SDL_FRect*)malloc(25 * sizeof(SDL_FRect));
   int blockNumber = -1;
+  int falsecount = 0;
   
   struct SDL_FRect block;
     for (int i = 0; i < 5; i++) {
@@ -38,13 +39,25 @@ SDL_FRect* createBlocks() {
 	  blockNumber++;
 	  blocks[blockNumber] = block;
 	}else{
+	  block.x = 0;
+	  block.y = 0;
+	  block.w = 0;
+	  block.h = 0;
+	  
 	  blockNumber++;
 	  blocks[blockNumber] = block;
+
+	  falsecount++;
 	}
       }
     };
 
-    return blocks;
+
+    if(falsecount == 25) {
+      return blocks;
+    } else{
+      return blocks;
+    }
 }
 
 void *getKey(void* arg) {
@@ -74,6 +87,7 @@ int main() {
   Uint64 LAST = 0;
   double deltaTime = 0;
   pthread_t keyThread;
+
   
   if(!SDL_Init(SDL_INIT_VIDEO)){
     fprintf(stderr, "ERROR: There was an init error %s\n", SDL_GetError());
@@ -104,14 +118,17 @@ int main() {
 
   SDL_Event event;
   
-  pthread_create(&keyThread, NULL, getKey, &event);
-  //  pthread_join(keyThread, NULL);
-
+  pthread_create(&keyThread, NULL, getKey, NULL);
+  
   bool quit = false;
   while (!quit){
     LAST = NOW;
     NOW = SDL_GetPerformanceCounter();
     deltaTime = (double)((NOW - LAST)*1000 / (double)SDL_GetPerformanceFrequency() );
+    
+    while(SDL_PollEvent(&event)){
+      if(event.type == SDL_EVENT_QUIT) quit = true;
+    }
    
     if(!SDL_SetRenderDrawColor(renderer, 50, 50, 50, 0)){
       fprintf(stderr, "ERROR: Could not set draw color  %s\n", SDL_GetError());
@@ -139,7 +156,6 @@ int main() {
       k_y  = k_y * -1;
     };
 
-    //TODO: Fix algorithm which calculates if ball is touching block or padle
     if(ball_y + BALL_SIZE >= padle_y && ball_y <= padle_y + PADLE_SIZE && ball_x + BALL_SIZE >= padle_x && ball_x <= padle_x + PADLE_LENGTH && k_y < 0) {
       k_y  = k_y * -1;
     }
@@ -151,9 +167,7 @@ int main() {
 	 && ball_y <= blocks[i].y + blocks[i].h
 	 && ball_x + BALL_SIZE >= blocks[i].x
 	 && ball_x <= blocks[i].x + blocks[i].w
-//	 &&ball_y <= blocks[i].y + blocks[i].h
 	 ){
-	printf("hello from loop");
 	k_y  = -k_y;
 	exist[i] = true;
       };
