@@ -20,8 +20,12 @@ float ball_y = HEIGHT/2 - BALL_SIZE/2;
 float k_x = 1; 
 float k_y = 1;
 bool exist[] = {};
+int white[] = {255, 255, 255};
+int red[] = {255, 0, 0};
+int green[] = {0, 255, 0};
+int blue[] = {0, 0, 255};
+int* colors[] = {white, red, green, blue};
 
-//TODO: implement creating bunch of blocks
 SDL_FRect* createBlocks() {
   SDL_FRect* blocks = (SDL_FRect*)malloc(25 * sizeof(SDL_FRect));
   int blockNumber = -1;
@@ -196,10 +200,17 @@ int main() {
       fprintf(stderr, "ERROR: Could not render a ball %s\n", SDL_GetError());
       return 1;
     };
-    
-    if(!SDL_RenderFillRects(renderer, &blocks[0], 26)){
-      fprintf(stderr, "ERROR: Could not render boxes %s\n", SDL_GetError());
-      return 1;
+
+    for(int i = 0; i < 25; i++) {
+      if(!SDL_SetRenderDrawColor(renderer, colors[i%5][0], colors[i%5][1],colors[i%5][2], 0)){
+        fprintf(stderr, "ERROR: Could not set draw color  %s\n", SDL_GetError());
+        return 1;
+      };
+          
+      if(!SDL_RenderFillRect(renderer, &blocks[i])){
+        fprintf(stderr, "ERROR: Could not render boxes %s\n", SDL_GetError());
+        return 1;
+      }
     }
 
     free(blocks);
