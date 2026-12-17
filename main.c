@@ -10,21 +10,28 @@
 #define BALL_SIZE 15.0
 #define PADLE_SIZE 20.0
 #define PADLE_LENGTH 100.0
-#define PADLE_THICCNESS
 #define PADLE_PADDING 50.0
+#define START_BUTTON_LENGTH 200.0
+#define START_BUTTON_HEIGHT 130.0
+#define QUIT_BUTTON_LENGTH 200.0
+#define QUIT_BUTTON_HEIGHT 130.0
 
+float start_button_x = WIDTH/2 - START_BUTTON_LENGTH/2;
+float start_button_y = HEIGHT/2 - HEIGHT/4 - START_BUTTON_HEIGHT/2;
+float quit_button_x = WIDTH/2 - QUIT_BUTTON_LENGTH/2;
+float quit_button_y = HEIGHT/2 + HEIGHT/4 - QUIT_BUTTON_HEIGHT/2;
 float padle_x = WIDTH/2 - PADLE_LENGTH/2;
 float padle_y = HEIGHT - PADLE_PADDING;
 float ball_x = WIDTH/2 - BALL_SIZE/2;
 float ball_y = HEIGHT/2 - BALL_SIZE/2;
-float k_x = 1; 
-float k_y = 1;
 bool exist[] = {};
 int white[] = {255, 255, 255};
 int red[] = {255, 0, 0};
 int green[] = {0, 255, 0};
 int blue[] = {0, 0, 255};
 int* colors[] = {white, red, green, blue};
+float ball_m_y = 0.7;
+float ball_m_x = 0.7;
 
 SDL_FRect* createBlocks() {
   SDL_FRect* blocks = (SDL_FRect*)malloc(25 * sizeof(SDL_FRect));
@@ -125,11 +132,91 @@ int main() {
   pthread_create(&keyThread, NULL, getKey, NULL);
   
   bool quit = false;
+
+ menu:
+  while (!quit){
+    while(SDL_PollEvent(&event)){
+      if(event.type == SDL_EVENT_MOUSE_BUTTON_DOWN
+         && event.button.x > quit_button_x
+         && event.button.x < quit_button_x + QUIT_BUTTON_LENGTH
+         && event.button.y > quit_button_y
+         && event.button.y < quit_button_y + QUIT_BUTTON_HEIGHT){
+        quit = true;
+      }else if(event.type == SDL_EVENT_MOUSE_BUTTON_DOWN
+         && event.button.x > start_button_x
+         && event.button.x < start_button_x + START_BUTTON_LENGTH
+         && event.button.y > start_button_y
+         && event.button.y < start_button_y + START_BUTTON_HEIGHT){
+        LAST = NOW;
+        NOW = SDL_GetPerformanceCounter();
+        deltaTime = (double)((NOW - LAST)*1000 / (double)SDL_GetPerformanceFrequency());
+        
+        padle_x = WIDTH/2 - PADLE_LENGTH/2;
+        padle_y = HEIGHT - PADLE_PADDING;
+        ball_x = WIDTH/2 - BALL_SIZE/2;
+        ball_y = HEIGHT/2 - BALL_SIZE/2;
+        ball_m_y = 0.7;
+        ball_m_x = 0.7;
+
+        for(int i = 0; i < 25; i++) {
+          exist[i] = false;
+        };
+        
+        goto start;
+      } else if(event.type == SDL_EVENT_QUIT) quit = true;
+    }
+    
+    if(!SDL_SetRenderDrawColor(renderer, 50, 50, 50, 0)){
+      fprintf(stderr, "ERROR: Could not set draw color  %s\n", SDL_GetError());
+      return 1;
+    };
+    
+    if(!SDL_RenderClear(renderer)){
+      fprintf(stderr, "ERROR: Could not clear window %s\n", SDL_GetError());
+      return 1;
+    };
+
+    struct SDL_FRect start_button = {
+      .x = WIDTH/2 - START_BUTTON_LENGTH/2,
+      .y = HEIGHT/2 - HEIGHT/4 - START_BUTTON_HEIGHT/2,
+      .w = START_BUTTON_LENGTH,
+      .h = START_BUTTON_HEIGHT,
+    };
+
+    struct SDL_FRect quit_button = {
+      .x = WIDTH/2 - QUIT_BUTTON_LENGTH/2,
+      .y = HEIGHT/2 + HEIGHT/4 - QUIT_BUTTON_HEIGHT/2,
+      .w = QUIT_BUTTON_LENGTH,
+      .h = QUIT_BUTTON_HEIGHT,
+    };
+
+    if(!SDL_SetRenderDrawColor(renderer, 250, 250, 250, 0)){
+      fprintf(stderr, "ERROR: Could not set draw color  %s\n", SDL_GetError());
+      return 1;
+    };
+    
+    if(!SDL_RenderFillRect(renderer, &start_button)){
+      fprintf(stderr, "ERROR: Could not render a start button %s\n", SDL_GetError());
+      return 1;
+    };
+
+    if(!SDL_RenderFillRect(renderer, &quit_button)){
+      fprintf(stderr, "ERROR: Could not render a quit button %s\n", SDL_GetError());
+      return 1;
+    };
+
+    if(!SDL_RenderPresent(renderer)){
+      fprintf(stderr, "ERROR: Could not present rendered object onto the screen %s\n", SDL_GetError());
+      return 1;
+    };
+  }
+
+ start:
   while (!quit){
     LAST = NOW;
     NOW = SDL_GetPerformanceCounter();
-    deltaTime = (double)((NOW - LAST)*1000 / (double)SDL_GetPerformanceFrequency() );
-    
+    deltaTime = (double)((NOW - LAST)*1000 / (double)SDL_GetPerformanceFrequency());
+
     while(SDL_PollEvent(&event)){
       if(event.type == SDL_EVENT_QUIT) quit = true;
     }
@@ -149,19 +236,27 @@ int main() {
       return 0;
     };
 
-    ball_x = ball_x + (0.7 * k_x * deltaTime);
-    ball_y = ball_y - (0.7 * k_y * deltaTime);
+    ball_x = ball_x + (ball_m_x * deltaTime);
+    ball_y = ball_y - (ball_m_y * deltaTime);
     
-    if((ball_x + BALL_SIZE >= WIDTH && k_x > 0) || ball_x <= 0 && k_x < 0){
-      k_x  = k_x * -1;
+    if((ball_x + BALL_SIZE >= WIDTH && ball_m_x > 0) || ball_x <= 0 && ball_m_x < 0){
+      ball_m_x  = ball_m_x * -1;
     };
 
-    if(ball_y <= 0 && k_y > 0) {
-      k_y  = k_y * -1;
+    if(ball_y <= 0 && ball_m_y > 0) {
+      ball_m_y  = ball_m_y * -1;
     };
 
-    if(ball_y + BALL_SIZE >= padle_y && ball_y <= padle_y + PADLE_SIZE && ball_x + BALL_SIZE >= padle_x && ball_x <= padle_x + PADLE_LENGTH && k_y < 0) {
-      k_y  = k_y * -1;
+    if(ball_y >= HEIGHT){
+      goto menu;
+    }
+
+    if(ball_y + BALL_SIZE >= padle_y && ball_y <= padle_y + PADLE_SIZE && ball_x + BALL_SIZE >= padle_x && ball_x <= padle_x + PADLE_LENGTH && ball_m_y < 0) {
+      ball_m_y = -ball_m_y;
+      float temp_ball_m_x = ball_m_x + (padle_x - ball_x)/40;;
+      if(temp_ball_m_x > 1.0) temp_ball_m_x = 1.0;
+      if(temp_ball_m_x < -1.0) temp_ball_m_x = -1.0;
+      ball_m_x = temp_ball_m_x;
     }
 
     SDL_FRect* blocks = createBlocks();
@@ -172,7 +267,7 @@ int main() {
 	 && ball_x + BALL_SIZE >= blocks[i].x
 	 && ball_x <= blocks[i].x + blocks[i].w
 	 ){
-	k_y  = -k_y;
+	ball_m_y  = -ball_m_y;
 	exist[i] = true;
       };
     };
